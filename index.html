@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>屬性分類大挑戰</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Noto+Sans+TC:wght@900&display=swap" rel="stylesheet">
+    <style>
+        /* 動漫風格與全域設定 */
+        body {
+            font-family: 'Noto Sans TC', 'Fredoka', sans-serif;
+            background-color: #0075be; /* 寶可夢藍 */
+            background-image: radial-gradient(rgba(255, 203, 5, 0.4) 10%, transparent 10%), radial-gradient(rgba(255, 203, 5, 0.4) 10%, transparent 10%);
+            background-size: 40px 40px;
+            background-position: 0 0, 20px 20px;
+            overflow: hidden;
+            touch-action: manipulation;
+            user-select: none;
+        }
+
+        .game-container {
+            max-width: 600px;
+            margin: 0 auto;
+            /* 調整為最小全高，允許內容稍微超出視窗 */
+            min-height: 100vh; 
+            padding-top: 1rem;
+            padding-bottom: 1rem;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* 項目樣式 - 像一顆漂浮的寶石/道具 */
+        .item {
+            position: absolute;
+            top: -60px; 
+            width: 60px;
+            height: 60px;
+            text-align: center;
+            line-height: 60px;
+            font-size: 2.5rem;
+            cursor: pointer;
+            z-index: 10;
+            border-radius: 50%; /* 圓形道具 */
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 0 15px rgba(255, 255, 0, 0.7), 0 4px 8px rgba(0, 0, 0, 0.5); /* 黃色發光與陰影 */
+            transition: transform 0.1s, box-shadow 0.1s;
+            border: 3px solid #f97316; /* 橘色邊框 */
+        }
+
+        .item.hitting {
+            transform: scale(1.3);
+            box-shadow: 0 0 25px #00ff00, 0 4px 8px rgba(0, 0, 0, 0.7);
+        }
+
+        /* 結界/分類區樣式 - 增加 3D 感 */
+        .zone {
+            flex: 1;
+            height: 120px;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+            position: relative;
+            overflow: hidden;
+            padding: 5px;
+            box-shadow: 0 8px 0 #333, 0 15px 10px rgba(0,0,0,0.5); /* 底部厚度 */
+        }
+
+        .zone:active {
+            transform: translateY(4px);
+            box-shadow: 0 4px 0 #333, 0 10px 10px rgba(0,0,0,0.5);
+        }
+
+        .zone-good {
+            background: linear-gradient(145deg, #00d3d3, #009393); /* 漸變綠藍 */
+            border: 5px solid #a8dadc;
+        }
+        
+        .zone-bad {
+            background: linear-gradient(145deg, #ff4d4d, #cc0000); /* 漸變紅 */
+            border: 5px solid #ffcccc;
+        }
+
+        /* 結界麻痺狀態 */
+        .zone.disabled {
+            background: repeating-linear-gradient(45deg, #444, #444 10px, #222 10px, #222 20px);
+            opacity: 0.8;
+            pointer-events: none;
+            box-shadow: inset 0 0 20px #000;
+            border-color: #777;
+        }
+        
+        .zone-label {
+            color: white;
+            font-size: 1.5rem;
+            font-weight: 900;
+            text-shadow: 3px 3px 0px #000;
+            letter-spacing: 2px;
+            line-height: 1;
+        }
+
+        /* HUD 儀表板文字 */
+        .hud-text {
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        /* 特效動畫 */
+        @keyframes scorePopup {
+            0% { transform: scale(1) translateY(0); opacity: 1; }
+            100% { transform: scale(1.5) translateY(-60px); opacity: 0; }
+        }
+
+        .score-effect {
+            position: absolute;
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: #F8D030;
+            pointer-events: none;
+            animation: scorePopup 0.8s ease-out forwards;
+            z-index: 20;
+            text-shadow: 3px 3px 0 #000;
+        }
+        
+        .score-effect.combo {
+            font-size: 3rem;
+            color: #FF1493; /* 螢光粉紅 */
+            text-shadow: 4px 4px 0 #000, 0 0 10px #FF1493;
+        }
+
+        /* UI 文字 */
+        .anime-text {
+            text-shadow: 3px 3px 0px #000;
+            font-style: italic;
+        }
+
+        /* 進化區樣式 */
+        .evo-bar-container {
+            width: 100%;
+            height: 25px; /* 條子加粗 */
+            background: #2d2d2d;
+            border-radius: 12px;
+            border: 3px solid #fff;
+            overflow: hidden;
+            margin-top: 5px;
+            box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.7);
+        }
+        
+        .evo-bar-fill {
+            height: 100%;
+            /* 能量漸變 */
+            background: linear-gradient(90deg, #66ff66, #ffcb05, #ff8c00);
+            width: 0%;
+            transition: width 0.3s ease-out;
+            box-shadow: 0 0 15px #F8D030; /* 邊緣發光 */
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 閃電特效層 -->
+    <div id="flash-effect" class="thunder-bg"></div>
+
+    <div class="game-container p-4">
+        
+        <!-- HUD 儀表板 -->
+        <div class="bg-blue-800 rounded-xl p-3 border-4 border-white shadow-xl mb-4 flex justify-between items-center relative z-10">
+            <div class="text-center">
+                <div class="text-xs text-blue-200 font-bold hud-text">TIME</div>
+                <div id="timer" class="text-4xl font-black text-yellow-300 anime-text">60</div>
+            </div>
+            
+            <div class="flex-1 mx-4">
+                <div class="flex justify-between text-xs text-white font-bold mb-1 hud-text">
+                    <span>分類點數</span>
+                    <span id="score-display">0 Pts</span>
+                </div>
+                <div class="evo-bar-container">
+                    <div id="evo-bar" class="evo-bar-fill"></div>
+                </div>
+            </div>
+
+            <div class="text-center">
+                <div class="text-xs text-blue-200 font-bold hud-text">COMBO</div>
+                <!-- Combo 顯示區顏色會動態變化 -->
+                <div id="combo-display" class="text-4xl font-black text-red-400 anime-text">0</div>
+            </div>
+        </div>
+
+        <!-- 遊戲主區域 (物品掉落區) -->
+        <div id="game-area" class="flex-1 relative overflow-hidden bg-yellow-100 rounded-xl shadow-inner border-4 border-yellow-400 mb-4 min-h-[40vh]">
+            <!-- 掉落的食物會在這邊生成 -->
+        </div>
+
+        <!-- 分類結界區 -->
+        <div class="flex space-x-4 h-32 mb-4 relative z-10">
+            <div id="zone-good" class="zone zone-good" onclick="classify(true)">
+                <div class="zone-label">⚡️ 高鈣補給區 ⚡️</div>
+                <div class="text-3xl text-white font-black mt-1 hud-text">GO!</div>
+            </div>
+            <div id="zone-bad" class="zone zone-bad" onclick="classify(false)">
+                <div class="zone-label">☠️ 鈣質殺手區 ☠️</div>
+                <div class="text-3xl text-white font-black mt-1 hud-text">STOP!</div>
+            </div>
+        </div>
+
+        <!-- 進化顯示區 -->
+        <div class="mt-2 bg-gray-900 rounded-xl p-3 border-4 border-yellow-400 flex items-center shadow-lg relative z-10">
+            <div id="avatar" class="text-5xl mr-4 bg-white rounded-full p-2 border-2 border-gray-500 transition-transform duration-500">🥚</div>
+            <div>
+                <div class="text-xs text-gray-400 font-bold">EVOLUTION STAGE</div>
+                <div id="evo-name" class="text-2xl text-yellow-400 font-black tracking-wider">寶可夢蛋</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 開始畫面 -->
+    <div id="start-screen" class="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center text-center p-6">
+        <h1 class="text-6xl text-yellow-400 font-black mb-2 anime-text tracking-widest leading-tight">屬性分類<br>大挑戰</h1>
+        <p class="text-white text-lg mb-8 font-bold">快速分類，啟動進化！⚡️</p>
+        
+        <div class="bg-gray-800 p-6 rounded-xl mb-8 w-full max-w-sm border-4 border-yellow-500 shadow-xl">
+            <h3 class="text-xl text-yellow-400 font-black mb-3">分類指南</h3>
+            <div class="flex items-center mb-3"><span class="text-3xl mr-3">🥛 🐟 🥦</span> <span class="text-green-400 font-bold text-lg">高鈣補給 (點綠區)</span></div>
+            <div class="flex items-center"><span class="text-3xl mr-3">🥤 ☕️ 🍟</span> <span class="text-red-400 font-bold text-lg">鈣質殺手 (點紅區)</span></div>
+        </div>
+
+        <button onclick="startGame()" class="bg-yellow-500 hover:bg-yellow-400 text-black text-3xl font-black py-4 px-12 rounded-full border-4 border-white shadow-[0_0_25px_rgba(248,208,48,0.8)] transform active:scale-95 transition">
+            開始特訓！
+        </button>
+    </div>
+
+    <!-- 結算畫面 -->
+    <div id="end-screen" class="hidden fixed inset-0 bg-blue-900/95 z-50 flex flex-col items-center justify-center text-center p-6">
+        <div id="end-title" class="text-5xl text-white font-black mb-4 anime-text">MISSION CLEAR!</div>
+        <div id="final-avatar" class="text-9xl mb-4 animate-bounce">🦁</div>
+        <div class="text-yellow-300 text-7xl font-black mb-2" id="final-score">0</div>
+        <div class="text-white text-2xl mb-8 font-bold">分類點數</div>
+        
+        <div id="end-msg" class="bg-white/10 p-4 rounded-lg text-white mb-8 border border-white/30 text-lg">
+            太強了！你已經進化成最強骨氣王！
+        </div>
+
+        <button onclick="location.reload()" class="bg-white text-blue-900 text-xl font-black py-3 px-8 rounded-full shadow-lg hover:bg-gray-200 transition">
+            再玩一次 ↺
+        </button>
+    </div>
+
+    <script>
+        // 遊戲設定
+        const GAME_DURATION = 60;
+        const TARGET_SCORE = 1500;
+        const ITEM_SPEED = 2; // 像素/幀
+        const ITEM_SPAWN_RATE = 1000; // 初始生成間隔 (ms)
+        const SCORE_PER_HIT = 50;
+
+        // 物品資料: isGood = true (高鈣補給區) / false (鈣質殺手區)
+        const ITEMS = [
+            { icon: '🥛', isGood: true, rate: 0.3 }, // 牛奶
+            { icon: '🐟', isGood: true, rate: 0.2 }, // 小魚乾
+            { icon: '🥦', isGood: true, rate: 0.15 }, // 蔬菜 (芥藍)
+            { icon: '🧀', isGood: true, rate: 0.15 }, // 起司
+            { icon: '🥤', isGood: false, rate: 0.1 }, // 汽水 (高糖/咖啡因)
+            { icon: '☕️', isGood: false, rate: 0.05 }, // 咖啡 (鈣質殺手)
+            { icon: '🍟', isGood: false, rate: 0.05 }  // 薯條 (高鈉/高油)
+        ];
+
+        // 狀態變數
+        let score = 0;
+        let combo = 0;
+        let timeLeft = GAME_DURATION;
+        let isPlaying = false;
+        let gameLoopId;
+        let spawnIntervalId;
+        let itemsOnScreen = []; // 儲存當前在畫面上的 DOM 元素及其數據
+
+        // DOM 元素
+        const gameArea = document.getElementById('game-area');
+        const timerDisplay = document.getElementById('timer');
+        const scoreDisplay = document.getElementById('score-display');
+        const comboDisplay = document.getElementById('combo-display');
+        const zoneGood = document.getElementById('zone-good');
+        const zoneBad = document.getElementById('zone-bad');
+
+        // 音效合成器 (Web Audio API) - 無需外部檔案
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+
+            if (type === 'hit_good') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(500, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1000, audioCtx.currentTime + 0.08);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'hit_bad') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(50, audioCtx.currentTime + 0.2);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'miss') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(100, audioCtx.currentTime + 0.2);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'evo') {
+                // 進化音效
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(800, audioCtx.currentTime + 0.5);
+                gainNode.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 1.0);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 1.0);
+            }
+        }
+
+        // --- 遊戲核心邏輯 ---
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            score = 0;
+            combo = 0;
+            timeLeft = GAME_DURATION;
+            currentStage = 0;
+            isPlaying = true;
+            itemsOnScreen = [];
+            
+            // 清理舊的項目
+            gameArea.innerHTML = '';
+            
+            updateUI();
+
+            // 啟動計時器
+            const timerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    endGame();
+                }
+            }, 1000);
+
+            // 啟動項目生成
+            spawnIntervalId = setInterval(spawnItem, ITEM_SPAWN_RATE);
+
+            // 啟動遊戲主循環
+            gameLoopId = requestAnimationFrame(gameLoop);
+        }
+
+        function getRandomItem() {
+            const rand = Math.random();
+            let sum = 0;
+            for (let item of ITEMS) {
+                sum += item.rate;
+                if (rand <= sum) return item;
+            }
+            return ITEMS[0]; // Fallback
+        }
+
+        function spawnItem() {
+            if (!isPlaying) return;
+
+            const itemData = getRandomItem();
+            const itemElement = document.createElement('div');
+            itemElement.className = 'item';
+            itemElement.innerText = itemData.icon;
+            
+            // 隨機生成 X 座標
+            const gameAreaWidth = gameArea.clientWidth;
+            const itemWidth = 60;
+            const xPos = Math.random() * (gameAreaWidth - itemWidth);
+            itemElement.style.left = `${xPos}px`;
+            
+            gameArea.appendChild(itemElement);
+
+            itemsOnScreen.push({
+                element: itemElement,
+                data: itemData,
+                y: -60,
+                x: xPos,
+                isFalling: true
+            });
+        }
+
+        function gameLoop() {
+            if (!isPlaying) return;
+
+            const areaHeight = gameArea.clientHeight;
+            const speed = ITEM_SPEED + (score / 5000); // 難度隨分數增加
+
+            for (let i = itemsOnScreen.length - 1; i >= 0; i--) {
+                const item = itemsOnScreen[i];
+
+                if (item.isFalling) {
+                    item.y += speed;
+                    item.element.style.top = `${item.y}px`;
+
+                    // 檢查是否掉落到底部 (MISS)
+                    if (item.y > areaHeight) {
+                        handleMiss(i);
+                    }
+                }
+            }
+            
+            gameLoopId = requestAnimationFrame(gameLoop);
+        }
+        
+        // 玩家點擊分類區 (isGoodZone: true=高鈣補給區, false=鈣質殺手區)
+        function classify(isGoodZone) {
+            if (!isPlaying) return;
+
+            // 找出最靠近底部、且尚未被分類的項目
+            let bestMatchIndex = -1;
+            let lowestY = -Infinity;
+
+            for (let i = 0; i < itemsOnScreen.length; i++) {
+                const item = itemsOnScreen[i];
+                if (item.isFalling && item.y > lowestY) {
+                    lowestY = item.y;
+                    bestMatchIndex = i;
+                }
+            }
+
+            if (bestMatchIndex !== -1) {
+                const item = itemsOnScreen[bestMatchIndex];
+                const itemIsGood = item.data.isGood;
+                const isCorrect = (isGoodZone === itemIsGood);
+                
+                // 視覺回饋
+                item.element.classList.add('hitting');
+                setTimeout(() => item.element.classList.remove('hitting'), 100);
+
+                if (isCorrect) {
+                    handleCorrectHit(bestMatchIndex);
+                } else {
+                    handleWrongHit(bestMatchIndex, isGoodZone);
+                }
+            }
+        }
+
+        function handleCorrectHit(index) {
+            const item = itemsOnScreen[index];
+            const baseScore = SCORE_PER_HIT;
+            
+            combo++;
+            let finalScore = baseScore + (combo * 5); // Combo Bonus
+            score += finalScore;
+
+            playSound('hit_good');
+            showScoreEffect(item.element, `+${finalScore}`, combo > 2);
+            
+            // 清理項目
+            removeItem(index);
+            updateUI();
+        }
+
+        function handleWrongHit(index, zoneClicked) {
+            const item = itemsOnScreen[index];
+            
+            score -= SCORE_PER_HIT;
+            if (score < 0) score = 0;
+            
+            combo = 0; // Combo 中斷
+            playSound('hit_bad');
+            showScoreEffect(item.element, `-${SCORE_PER_HIT}`, false, '#ff4d4d');
+
+            // 懲罰：點錯的結界麻痺 1 秒
+            const disabledZone = zoneClicked ? zoneGood : zoneBad;
+            disabledZone.classList.add('disabled');
+            setTimeout(() => {
+                disabledZone.classList.remove('disabled');
+            }, 1000);
+
+            // 清理項目
+            removeItem(index);
+            updateUI();
+        }
+
+        function handleMiss(index) {
+            // 掉到底的都是錯的
+            combo = 0;
+            score -= SCORE_PER_HIT / 2;
+            if (score < 0) score = 0;
+
+            playSound('miss');
+            // 不需要顯示分數，但需清理
+            removeItem(index);
+            updateUI();
+        }
+
+        function removeItem(index) {
+            itemsOnScreen[index].element.remove();
+            itemsOnScreen.splice(index, 1);
+        }
+
+        function showScoreEffect(element, text, isCombo, color = '#F8D030') {
+            const rect = element.getBoundingClientRect();
+            const effect = document.createElement('div');
+            effect.className = 'score-effect ' + (isCombo ? 'combo' : '');
+            effect.innerText = text;
+            effect.style.color = color;
+            
+            // 調整位置讓分數更靠近項目落下的位置
+            const offsetX = (Math.random() - 0.5) * 20;
+            effect.style.left = (rect.left + rect.width/2 + offsetX) + 'px';
+            effect.style.top = (rect.top - 10) + 'px';
+            
+            document.body.appendChild(effect);
+            setTimeout(() => effect.remove(), 800);
+        }
+
+        // 進化系統
+        let currentStage = 0;
+        function updateUI() {
+            scoreDisplay.innerText = `${score} Pts`;
+            
+            // Combo 顯示視覺強化
+            if (combo > 5) {
+                comboDisplay.innerText = `x${combo}`;
+                comboDisplay.classList.remove('text-red-400');
+                comboDisplay.classList.add('text-green-300', 'animate-pulse');
+                comboDisplay.style.fontSize = '3.5rem';
+            } else {
+                comboDisplay.innerText = combo;
+                comboDisplay.classList.add('text-red-400');
+                comboDisplay.classList.remove('text-green-300', 'animate-pulse');
+                comboDisplay.style.fontSize = '2.5rem';
+            }
+            
+            // 更新進度條
+            const percent = Math.min((score / TARGET_SCORE) * 100, 100);
+            document.getElementById('evo-bar').style.width = `${percent}%`;
+
+            // 進化邏輯
+            let newStage = 0;
+            let avatar = '🥚';
+            let name = '寶可夢蛋';
+            let color = 'text-gray-400';
+
+            if (score >= 1500) {
+                newStage = 3; avatar = '🦁'; name = '骨氣王 (雷丘)'; color = 'text-orange-500';
+            } else if (score >= 800) {
+                newStage = 2; avatar = '⚡️'; name = '雷電獸 (皮卡丘)'; color = 'text-yellow-400';
+            } else if (score >= 300) {
+                newStage = 1; avatar = '🐣'; name = '初級獸 (皮丘)'; color = 'text-yellow-200';
+            }
+
+            // 觸發進化特效
+            if (newStage > currentStage) {
+                currentStage = newStage;
+                playSound('evo');
+                triggerFlash();
+            }
+
+            const avatarEl = document.getElementById('avatar');
+            avatarEl.innerText = avatar;
+            
+            const nameEl = document.getElementById('evo-name');
+            nameEl.innerText = name;
+            nameEl.className = `text-2xl font-black tracking-wider ${color}`;
+        }
+
+        function triggerFlash() {
+            const flash = document.getElementById('flash-effect');
+            flash.style.display = 'block';
+            setTimeout(() => flash.style.display = 'none', 200);
+        }
+
+        function endGame() {
+            isPlaying = false;
+            cancelAnimationFrame(gameLoopId);
+            clearInterval(spawnIntervalId);
+            
+            // 確保所有項目被移除
+            itemsOnScreen.forEach(item => item.element.remove());
+            itemsOnScreen = [];
+
+            const endScreen = document.getElementById('end-screen');
+            const finalScore = document.getElementById('final-score');
+            const finalAvatar = document.getElementById('final-avatar');
+            const endMsg = document.getElementById('end-msg');
+
+            endScreen.classList.remove('hidden');
+            finalScore.innerText = score;
+            finalAvatar.innerText = document.getElementById('avatar').innerText;
+
+            if (score >= 1500) {
+                endMsg.innerText = "你是分類大師！所有高鈣食物都沒跑掉，成功進化！";
+                document.getElementById('end-title').innerText = "EVOLUTION COMPLETE!";
+                document.getElementById('end-title').style.color = "#FFD700";
+            } else if (score >= 800) {
+                endMsg.innerText = "分類速度還不錯，但要更小心鈣質殺手喔！距離完全進化只差一點！";
+                document.getElementById('end-title').innerText = "GOOD JOB!";
+            } else {
+                endMsg.innerText = "分類錯誤率太高了！再練習一下屬性知識吧！";
+                document.getElementById('end-title').innerText = "TRY AGAIN...";
+                document.getElementById('end-title').style.color = "#ccc";
+            }
+        }
+
+        // 確保遊戲在載入完成後可以啟動
+        window.onload = function() {
+            // Nothing to do here, start game is triggered by button click
+        };
+    </script>
+</body>
+</html>
